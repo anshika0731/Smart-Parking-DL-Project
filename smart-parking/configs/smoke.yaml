@@ -1,0 +1,64 @@
+# Tiny CPU configuration: runs the WHOLE pipeline on synthetic PKLot-format
+# data in a few minutes. Used by tests and `bash scripts/run_smoke.sh`.
+inherits: default.yaml
+
+paths:
+  raw: data/synthetic/PKLot
+  processed: data/processed_smoke
+  experiments: experiments_smoke
+
+data:
+  split:
+    val_frac: 0.2
+    test_frac: 0.25
+  patches:
+    size: 32
+    image_stride: 1
+    max_per_split: {train: 3000, val: 800, test: 1000}
+  seg:
+    size: [320, 180]
+    image_stride: 2
+    max_images: {train: 60, val: 15, test: 20}
+
+scratch:
+  input_side: 12
+  n_train: 1500
+  n_test: 500
+  hidden: [32, 16]
+  epochs: 8
+  rbm_epochs: 4
+
+classifier:
+  archs: [small_cnn, resnet18]
+  pretrained: false
+  epochs: 2
+  batch_size: 64
+
+segmentation:
+  archs: [unet]
+  epochs: 6
+  batch_size: 4
+
+detection:
+  archs: [fasterrcnn_mobilenet]
+  instance_arch: null   # Mask R-CNN is slow on CPU; enabled in default.yaml
+  epochs: 6
+  lr: 0.01
+  batch_size: 2
+
+forecast:
+  hidden: 16
+  epochs: 15
+
+vae:
+  epochs: 3
+  image_size: 32
+
+gan:
+  epochs: 8
+  image_size: 32
+  n_synthetic_rainy: 200
+
+benchmark:
+  warmup: 1
+  runs: 5

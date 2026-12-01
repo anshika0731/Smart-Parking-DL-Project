@@ -1,0 +1,97 @@
+# SmartPark — full experiment configuration for the real PKLot dataset.
+# Override any value from the CLI:  python -m smartpark.cli classify -o classifier.epochs=5
+
+seed: 42
+device: auto            # auto | cpu | cuda | mps
+
+paths:
+  raw: data/raw/PKLot   # folder that contains PKLot/PKLot/{PUCPR,UFPR04,UFPR05}
+  processed: data/processed
+  experiments: experiments
+
+data:
+  lots: [PUCPR, UFPR04, UFPR05]
+  split:
+    mode: by_day        # by_day (leakage-safe) | cross_lot
+    val_frac: 0.15
+    test_frac: 0.20
+    cross_lot_test: UFPR05   # held-out lot when mode=cross_lot (also used for the generalisation test)
+  patches:
+    size: 64            # patch side in pixels (GAN/VAE/CNN input)
+    image_stride: 3     # use every Nth image per lot-day to limit near-duplicate frames
+    max_per_split: {train: 60000, val: 12000, test: 20000}
+  seg:
+    size: [640, 360]    # (W, H) for segmentation/detection inputs (half of PKLot's 1280x720;
+                        # smaller makes spaces too tiny for the detectors)
+    image_stride: 6
+    max_images: {train: 1200, val: 250, test: 350}
+  timeseries:
+    freq_min: 5         # PKLot capture interval
+    max_gap_min: 20     # gaps larger than this start a new segment (never interpolated)
+    window: 24          # 2 hours of history
+    horizons: [3, 6, 12]  # 15, 30, 60 minutes ahead
+
+scratch:                # Units I-III, pure NumPy
+  input_side: 16        # patches downsampled to 16x16 grey = 256 features
+  n_train: 8000
+  n_test: 2000
+  hidden: [64, 32]
+  epochs: 25
+  batch_size: 64
+  lr: 0.05
+  rbm_hidden: 64
+  rbm_epochs: 15
+
+classifier:
+  archs: [resnet18, googlenet, small_cnn]
+  pretrained: true
+  epochs: 6
+  batch_size: 128
+  lr: 0.001
+  weight_decay: 0.0001
+  augment: true
+
+segmentation:
+  archs: [unet, deeplabv3_mobilenet]
+  epochs: 25
+  batch_size: 8
+  lr: 0.001
+
+detection:
+  archs: [fasterrcnn_mobilenet, retinanet]   # torchvision models
+  instance_arch: maskrcnn
+  epochs: 12
+  batch_size: 4
+  lr: 0.005
+  score_threshold: 0.5
+  yolo:
+    model: yolov8n.pt   # needs `pip install ultralytics`
+    epochs: 50
+    imgsz: 640
+
+forecast:
+  archs: [lstm, rnn, transformer]
+  hidden: 64
+  layers: 2
+  epochs: 40
+  batch_size: 64
+  lr: 0.001
+
+vae:
+  latent_dim: 16
+  epochs: 30
+  batch_size: 128
+  lr: 0.001
+  image_size: 32
+
+gan:
+  latent_dim: 64
+  epochs: 40
+  batch_size: 128
+  lr: 0.0002
+  image_size: 32
+  n_synthetic_rainy: 3000
+
+benchmark:
+  warmup: 5
+  runs: 50
